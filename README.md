@@ -12,7 +12,7 @@ answer is written as a predicate, a quantified statement or a relation.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 19 logic tests
+npm test         # 21 logic tests
 npm run build    # static site in dist/
 ```
 
@@ -23,33 +23,41 @@ settings are needed. If the Vercel project still has **Root Directory** set to
 `attendance-system` from the old version, clear it under
 Settings → Build and Deployment.
 
-Data is saved in the browser (localStorage). To show both roles at once, open
-two tabs; they stay in sync. **Restore demo data** on the instructor dashboard
+Data is saved in the browser (localStorage). To show two roles at once, open
+two tabs; they stay in sync. **Restore demo data** on the admin page
 resets everything.
 
 ## How to use it
 
-### Instructor
+There are three roles. Sign in by picking one.
 
-1. Sign in, choose **Instructor**, pick the course.
-2. Press **Start class** and write the code on the board.
-3. Names turn green as students check in. Tap a name to change it yourself:
-   Present → Late → Absent.
-4. Press **Mark rest present** if everyone is in, then **End class**. Anyone
-   still unmarked becomes Absent (A = E − P).
-5. Enter course marks (out of 100) next to each student.
-6. Approve or decline compensation requests.
-7. **Class check** answers the ∀ and ∃ questions for the course, with names.
+### Admin (university office)
+
+1. Add a teacher by name.
+2. Create a class: course code, course name, section and teacher. For example,
+   CS-201 Section A, taught by Dr. Sara Ahmed.
+
+### Teacher
+
+1. Pick one of your classes (each course + section is its own class).
+2. **+ Add a student** by roll number. A known roll number is enrolled straight
+   away; a new one also needs a name.
+3. **Open attendance**. Every student has three buttons: **P** (present),
+   **L** (late), **A** (absent). Mark them one by one.
+4. **Rest present** or **Rest absent** marks everyone you have not touched yet.
+5. **Save & lock**. Anyone still unmarked counts as absent (A = E − P). Saved
+   attendance is locked and cannot be edited; it shows under *Past attendance*.
+6. Enter course marks (out of 100) and approve or decline compensation requests.
+7. **Class check** answers the ∀ and ∃ questions for the class, with names.
 
 ### Student
 
-1. Sign in, choose **Student**, pick your name.
-2. Each course shows your percentage, status, streak bonus and one dot per class.
-3. During a live class, type the code and press **Check in**. After 10 minutes
-   it counts as Late.
-4. **Why this result?** shows each predicate for you, true or false, and the
-   final formula.
-5. If you qualify, press **Request compensation**.
+1. Each class card shows your percentage, status, streak bonus and one dot per
+   class.
+2. While attendance is open you can check in yourself with the code the teacher
+   shows. After 10 minutes it counts as Late.
+3. **Why this result?** shows each predicate for you and the final formula.
+4. If you qualify, press **Request compensation**.
 
 ## Rules
 
@@ -115,8 +123,8 @@ function turns that into marks out of 5.
 ```
 src/logic/discrete.js    predicates, quantifiers, relations, logic, sets
 src/logic/store.js       demo data and every action
-src/logic/logic.test.js  19 tests
-src/pages/               Login, Student, Instructor, Concepts ("How it works")
+src/logic/logic.test.js  21 tests
+src/pages/               Login, Admin, Instructor (teacher), Student, Concepts ("How it works")
 src/ui.jsx, styles.css   ring, dots, toasts, animation, dark mode, mobile layout
 ```
 

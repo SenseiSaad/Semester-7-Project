@@ -4,12 +4,12 @@ import { RULES } from '../logic/discrete.js';
 import { Burst, Check, Dots, Pill, Ring, fmt, toneOf } from '../ui.jsx';
 
 export default function Student({ db, me, act, toast }) {
-  const courses = db.courses.filter((c) => db.enrolled[c.id].includes(me.id));
+  const courses = S.classesOf(db, { role: 'student', id: me.id });
   return (
     <>
       <section className="hello">
         <h2>Hi {me.name.split(' ')[0]} <span className="wave">👋</span></h2>
-        <p className="sub">{me.roll} · {courses.length} courses</p>
+        <p className="sub">{me.roll} · {courses.length} classes</p>
       </section>
       <div className="grid">
         {courses.map((c, i) => <CourseCard key={c.id} db={db} c={c} me={me} act={act} toast={toast} i={i} />)}
@@ -37,14 +37,14 @@ function CourseCard({ db, c, me, act, toast, i }) {
 
   const request = () => {
     const res = act((d) => S.requestCompensation(d, c.id, me.id));
-    toast(res.ok ? 'Request sent to your instructor' : res.error, res.ok ? 'good' : 'bad');
+    toast(res.ok ? 'Request sent to your teacher' : res.error, res.ok ? 'good' : 'bad');
   };
 
   return (
     <article className="card course" style={{ '--i': i }}>
       <div className="course-head">
         <div>
-          <small className="code">{c.code}</small>
+          <small className="code">{S.classLabel(c)}</small>
           <h3>{c.name}</h3>
           <div className="badges">
             <Pill status={r.status} />

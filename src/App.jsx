@@ -4,9 +4,10 @@ import { Toasts } from './ui.jsx';
 import Login from './pages/Login.jsx';
 import Student from './pages/Student.jsx';
 import Instructor from './pages/Instructor.jsx';
+import Admin from './pages/Admin.jsx';
 import Concepts from './pages/Concepts.jsx';
 
-const WHO = 'present-who-v1';
+const WHO = 'present-who-v2';
 
 export default function App() {
   const [db, setDb] = useState(S.load);
@@ -20,7 +21,7 @@ export default function App() {
 
   /* Keep two tabs (instructor + student) in step: storage events fire in the other tab. */
   useEffect(() => {
-    const on = (e) => { if (e.key === 'present-app-v1' && e.newValue) setDb(JSON.parse(e.newValue)); };
+    const on = (e) => { if (e.key === S.KEY && e.newValue) setDb(JSON.parse(e.newValue)); };
     window.addEventListener('storage', on);
     return () => window.removeEventListener('storage', on);
   }, []);
@@ -44,8 +45,11 @@ export default function App() {
 
   if (!who) return <><Login db={db} onPick={(w) => { setWho(w); setPage('home'); }} /><Toasts items={toasts} /></>;
 
-  const me = who.role === 'student' ? S.studentById(db, who.id) : null;
-  if (who.role === 'student' && !me) { setWho(null); return null; }
+  const me = who.role === 'student' ? S.studentById(db, who.id)
+    : who.role === 'teacher' ? db.teachers?.find((t) => t.id === who.id)
+      : db.admin;
+  if (!me) { setTimeout(() => setWho(null)); return null; }
+  const homeLabel = { student: 'My classes', teacher: 'My classes', admin: 'University' }[who.role];
 
   return (
     <div className="app">
@@ -54,11 +58,11 @@ export default function App() {
           <span className="logo">✓</span> Present
         </button>
         <nav className="tabs" aria-label="Pages">
-          <button className={page === 'home' ? 'on' : ''} onClick={() => setPage('home')}>{who.role === 'student' ? 'My classes' : 'Dashboard'}</button>
+          <button className={page === 'home' ? 'on' : ''} onClick={() => setPage('home')}>{homeLabel}</button>
           <button className={page === 'how' ? 'on' : ''} onClick={() => setPage('how')}>How it works</button>
         </nav>
         <div className="me">
-          <span className="avatar">{(me?.name || db.instructor.name).replace('Dr. ', '')[0]}</span>
+          <span className="avatar" title={me.name}>{me.name.replace(/^(Dr|Mr|Ms|Mrs)\. /, '')[0]}</span>
           <button className="link" onClick={signOut}>Sign out</button>
         </div>
       </header>
@@ -66,7 +70,8 @@ export default function App() {
       <main key={page} className="page">
         {page === 'how' && <Concepts db={db} who={who} />}
         {page === 'home' && who.role === 'student' && <Student db={db} me={me} act={act} toast={toast} />}
-        {page === 'home' && who.role === 'instructor' && <Instructor db={db} act={act} toast={toast} onReset={resetDemo} />}
+        {page === 'home' && who.role === 'teacher' && <Instructor db={db} me={me} act={act} toast={toast} />}
+        {page === 'home' && who.role === 'admin' && <Admin db={db} act={act} toast={toast} onReset={resetDemo} />}
       </main>
       <Toasts items={toasts} />
     </div>

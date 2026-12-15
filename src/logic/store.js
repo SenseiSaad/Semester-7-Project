@@ -2,7 +2,7 @@
    plain objects out; the React layer saves the result to localStorage. */
 import { classSets, evaluate, sequenceOf } from './discrete.js';
 
-const KEY = 'present-app-v1';
+export const KEY = 'present-app-v2';
 export const LATE_AFTER_MIN = 10; // checking in later than this counts as Late
 
 let n = 0;
@@ -21,7 +21,15 @@ const STUDENTS = [
   ['s6', '2023-CS-06', 'Zainab Noor'],
   ['s7', '2023-CS-07', 'Kamran Shah'],
   ['s8', '2023-CS-08', 'Hira Malik'],
+  ['s9', '2023-CS-09', 'Fatima Zahra'],
+  ['s10', '2023-CS-10', 'Imran Qureshi'],
+  ['s11', '2023-CS-11', 'Maryam Iqbal'],
+  ['s12', '2023-CS-12', 'Hassan Raza'],
+  ['s13', '2023-CS-13', 'Noor Fatima'],
+  ['s14', '2023-CS-14', 'Saad Ahmed'],
 ];
+const SEC_A = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+const SEC_B = ['s9', 's10', 's11', 's12', 's13', 's14'];
 
 /* One string per student, one letter per past class (oldest first). Chosen so
    every rule shows up on first load: star, streak bonus, late penalty,
@@ -41,16 +49,22 @@ const PATTERNS = {
     s1: 'PPPPPPPP', s2: 'PPLPPPAP', s3: 'PPPPPPPP', s4: 'APPAPPLA',
     s5: 'PPPLPPPP', s6: 'PPAPPPPP', s7: 'PAPAPPPA', s8: 'LLPPAPPP',
   },
+  c3: {
+    s9: 'PPPPPPPPPP', s10: 'PPLPPAPPPP', s11: 'PAPPAPLAPP',
+    s12: 'APAAPLAPAA', s13: 'PPPPPPPAAA', s14: 'PLPPPPLPPP',
+  },
 };
 const SCORES = {
   c1: { s1: 92, s2: 88, s3: 74, s4: 69, s5: 81, s6: 86, s7: 58, s8: 77 },
   c2: { s1: 90, s2: 79, s3: 85, s4: 62, s5: 70, s6: 83, s7: 66, s8: 72 },
+  c3: { s9: 94, s10: 81, s11: 84, s12: 55, s13: 78, s14: 88 },
 };
 
 export function seed() {
   const courses = [
-    { id: 'c1', code: 'CS-201', name: 'Discrete Structures' },
-    { id: 'c2', code: 'CS-215', name: 'Database Systems' },
+    { id: 'c1', code: 'CS-201', name: 'Discrete Structures', section: 'A', teacherId: 't1' },
+    { id: 'c3', code: 'CS-201', name: 'Discrete Structures', section: 'B', teacherId: 't1' },
+    { id: 'c2', code: 'CS-215', name: 'Database Systems', section: 'A', teacherId: 't2' },
   ];
   const sessions = [];
   for (const c of courses) {
@@ -63,10 +77,14 @@ export function seed() {
     }
   }
   return {
-    instructor: { name: 'Dr. Sara Ahmed' },
+    admin: { name: 'Registrar Office' },
+    teachers: [
+      { id: 't1', name: 'Dr. Sara Ahmed' },
+      { id: 't2', name: 'Mr. Usman Ali' },
+    ],
     courses,
     students: STUDENTS.map(([id, roll, name]) => ({ id, roll, name })),
-    enrolled: { c1: STUDENTS.map((s) => s[0]), c2: STUDENTS.map((s) => s[0]) },
+    enrolled: { c1: [...SEC_A], c2: [...SEC_A], c3: [...SEC_B] },
     sessions,
     scores: SCORES,
     requests: [],
@@ -106,9 +124,13 @@ export function startClass(db, courseId, now = Date.now()) {
 }
 
 const CYCLE = { undefined: 'P', P: 'L', L: 'A', A: 'P' };
+/* Saved attendance is locked: only an open class can be changed. */
+const LOCKED = { ok: false, error: 'This attendance is saved and locked.' };
+
 export function toggleMark(db, sessionId, studentId) {
   const s = db.sessions.find((x) => x.id === sessionId);
   if (!s) return { ok: false };
+  if (!s.open) return LOCKED;
   s.marks[studentId] = CYCLE[s.marks[studentId]];
   return { ok: true, mark: s.marks[studentId] };
 }
@@ -116,15 +138,20 @@ export function toggleMark(db, sessionId, studentId) {
 export function setMark(db, sessionId, studentId, mark) {
   const s = db.sessions.find((x) => x.id === sessionId);
   if (!s || !['P', 'L', 'A'].includes(mark)) return { ok: false };
+  if (!s.open) return LOCKED;
+  if (!db.enrolled[s.courseId].includes(studentId)) return { ok: false, error: 'Not in this class.' };
   s.marks[studentId] = mark;
   return { ok: true };
 }
 
-export function markAll(db, sessionId, mark = 'P') {
+/* Bulk: everyone still unmarked gets the same mark. */
+export function markRest(db, sessionId, mark = 'P') {
   const s = db.sessions.find((x) => x.id === sessionId);
   if (!s) return { ok: false };
-  for (const id of db.enrolled[s.courseId]) if (!s.marks[id]) s.marks[id] = mark;
-  return { ok: true };
+  if (!s.open) return LOCKED;
+  let n = 0;
+  for (const id of db.enrolled[s.courseId]) if (!s.marks[id]) { s.marks[id] = mark; n++; }
+  return { ok: true, count: n };
 }
 
 /* Closing a class: everyone in E − P who is still unmarked becomes Absent. */
@@ -157,15 +184,48 @@ export function decide(db, requestId, approve) {
   return { ok: true };
 }
 
-export function addStudent(db, { name, roll }, courseIds) {
+/* Teacher adds a student to one class. A known roll number is enrolled as is,
+   so one student can sit in several classes. */
+export function addStudent(db, { name, roll }, courseId) {
   name = String(name || '').trim(); roll = String(roll || '').trim().toUpperCase();
-  if (!name || !roll) return { ok: false, error: 'Name and roll number are both needed.' };
-  if (db.students.some((s) => s.roll === roll)) return { ok: false, error: 'That roll number already exists.' };
-  const st = { id: uid('s'), name, roll };
-  db.students.push(st);
-  for (const c of courseIds) db.enrolled[c] = [...db.enrolled[c], st.id];
+  if (!roll) return { ok: false, error: 'Roll number is needed.' };
+  let st = db.students.find((s) => s.roll === roll);
+  if (st && db.enrolled[courseId].includes(st.id)) return { ok: false, error: `${st.name} is already in this class.` };
+  if (!st) {
+    if (!name) return { ok: false, error: 'New student: name is needed too.' };
+    st = { id: uid('s'), name, roll };
+    db.students.push(st);
+  }
+  db.enrolled[courseId] = [...db.enrolled[courseId], st.id];
   return { ok: true, student: st };
 }
+
+/* ---------- admin actions ---------- */
+export function addTeacher(db, name) {
+  name = String(name || '').trim();
+  if (!name) return { ok: false, error: 'Teacher name is needed.' };
+  if (db.teachers.some((t) => t.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: 'That teacher already exists.' };
+  const t = { id: uid('t'), name };
+  db.teachers.push(t);
+  return { ok: true, teacher: t };
+}
+
+export function addClass(db, { code, name, section, teacherId }) {
+  code = String(code || '').trim().toUpperCase(); name = String(name || '').trim(); section = String(section || '').trim().toUpperCase();
+  if (!code || !name || !section || !teacherId) return { ok: false, error: 'Fill in course code, name, section and teacher.' };
+  if (db.courses.some((c) => c.code === code && c.section === section)) return { ok: false, error: `${code} section ${section} already exists.` };
+  const c = { id: uid('c'), code, name, section, teacherId };
+  db.courses.push(c);
+  db.enrolled[c.id] = [];
+  db.scores[c.id] = {};
+  return { ok: true, course: c };
+}
+
+export const classLabel = (c) => `${c.code} · Sec ${c.section}`;
+export const classesOf = (db, who) =>
+  who.role === 'admin' ? db.courses
+    : who.role === 'teacher' ? db.courses.filter((c) => c.teacherId === who.id)
+      : db.courses.filter((c) => db.enrolled[c.id].includes(who.id));
 
 /* ---------- student actions ---------- */
 export function checkIn(db, courseId, studentId, code, now = Date.now()) {

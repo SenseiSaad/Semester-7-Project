@@ -110,6 +110,30 @@ describe('class flow', () => {
     const { session } = S.startClass(db, 'c2');
     expect(['P', 'L', 'A', 'P'].map(() => S.toggleMark(db, session.id, 's1').mark)).toEqual(['P', 'L', 'A', 'P']);
   });
+  it('saved attendance is locked', () => {
+    const db = S.seed();
+    const { session } = S.startClass(db, 'c1');
+    S.setMark(db, session.id, 's1', 'P');
+    expect(S.markRest(db, session.id, 'A').count).toBe(7);
+    S.closeClass(db, session.id);
+    expect(S.setMark(db, session.id, 's1', 'A').ok).toBe(false);
+    expect(S.toggleMark(db, session.id, 's1').ok).toBe(false);
+    expect(S.markRest(db, session.id, 'P').ok).toBe(false);
+    expect(db.sessions.find((x) => x.id === session.id).marks.s1).toBe('P');
+  });
+  it('admin adds a teacher and a class, teacher adds students', () => {
+    const db = S.seed();
+    const { teacher } = S.addTeacher(db, 'Ms. Ayesha');
+    expect(S.addTeacher(db, 'ms. ayesha').ok).toBe(false);
+    const { course } = S.addClass(db, { code: 'cs-301', name: 'AI', section: 'a', teacherId: teacher.id });
+    expect(S.addClass(db, { code: 'CS-301', name: 'AI', section: 'A', teacherId: teacher.id }).ok).toBe(false);
+    expect(S.classesOf(db, { role: 'teacher', id: teacher.id }).map((c) => c.id)).toEqual([course.id]);
+    expect(S.addStudent(db, { roll: '2023-CS-01' }, course.id).student.id).toBe('s1'); // existing roll
+    expect(S.addStudent(db, { roll: '2023-CS-01' }, course.id).ok).toBe(false);
+    expect(S.addStudent(db, { roll: 'NEW-1' }, course.id).ok).toBe(false);       // new needs a name
+    expect(S.addStudent(db, { roll: 'NEW-1', name: 'Zara' }, course.id).ok).toBe(true);
+    expect(db.enrolled[course.id].length).toBe(2);
+  });
 });
 
 describe('predicates and quantifiers', () => {

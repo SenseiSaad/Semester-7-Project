@@ -10,9 +10,13 @@ const T = (b) => <span className={b ? 'g' : 'b'}>{b ? 'T' : 'F'}</span>;
 const TF = ({ v }) => <b className={`tf ${v ? 'yes' : 'no'}`}>{v ? 'True' : 'False'}</b>;
 
 export default function Concepts({ db, who }) {
-  const [cid, setCid] = useState(db.courses[0].id);
-  const enrolled = db.enrolled[cid];
+  const classes = S.classesOf(db, who);
+  const [cidRaw, setCid] = useState(classes[0]?.id);
+  const cid = classes.some((c) => c.id === cidRaw) ? cidRaw : classes[0]?.id;
   const [pick, setPick] = useState(who.role === 'student' ? who.id : 's6');
+  if (!cid) return <section className="hello"><h2>How it works</h2><p className="sub">No classes yet.</p></section>;
+  const enrolled = db.enrolled[cid];
+  if (!enrolled.length) return <section className="hello"><h2>How it works</h2><p className="sub">This class has no students yet.</p></section>;
   const sid = enrolled.includes(pick) ? pick : enrolled[0];
   const sessions = S.sessionsOf(db, cid);
   const first = (id) => S.studentById(db, id)?.name.split(' ')[0];
@@ -37,7 +41,7 @@ export default function Concepts({ db, who }) {
           <p className="sub">Student Attendance and Exam Eligibility Checker, built on predicates, quantifiers and relations. Every value below comes from the live register.</p>
         </div>
         <div className="seg">
-          {db.courses.map((c) => <button key={c.id} className={c.id === cid ? 'on' : ''} onClick={() => setCid(c.id)}>{c.code}</button>)}
+          {classes.map((c) => <button key={c.id} className={c.id === cid ? 'on' : ''} onClick={() => setCid(c.id)}>{S.classLabel(c)}</button>)}
         </div>
       </section>
 
@@ -46,7 +50,7 @@ export default function Concepts({ db, who }) {
           ['✅', 'Marking', `Present = 1 class, Late = ½, Absent = 0. Late means checking in after ${S.LATE_AFTER_MIN} minutes.`],
           ['⚠️', 'Penalty', `Below ${RULES.threshold}% you are short and cannot sit the final. ${RULES.warnAbsences} absences in a row raise a warning.`],
           ['🔥', 'Rewards', `${STREAK} presents in a row earn +1 bonus class (max ${MAX_BONUS}). ${RULES.star}%+ with no recent absence earns a ★.`],
-          ['🤝', 'Compensation', `Short, but marks ≥ ${RULES.goodMarks} and attendance ≥ ${RULES.floor}%? Ask once. If the instructor approves, you are eligible.`],
+          ['🤝', 'Compensation', `Short, but marks ≥ ${RULES.goodMarks} and attendance ≥ ${RULES.floor}%? Ask once. If the teacher approves, you are eligible.`],
         ].map(([ico, h, t], i) => (
           <div className="card rule" key={h} style={{ '--i': i }}><span className="rule-ico">{ico}</span><b>{h}</b><p>{t}</p></div>
         ))}
@@ -69,7 +73,7 @@ export default function Concepts({ db, who }) {
               <tr><td>GoodAttendance(x)</td><td>att(x) ≥ {RULES.threshold}%</td><td>{fmt(me.pct)} → <TF v={me.atoms.p} /></td></tr>
               <tr><td>GoodMarks(x)</td><td>marks(x) ≥ {RULES.goodMarks}</td><td>{me.score ?? '—'} → <TF v={me.atoms.q} /></td></tr>
               <tr><td>AboveFloor(x)</td><td>att(x) ≥ {RULES.floor}%</td><td><TF v={me.atoms.r} /></td></tr>
-              <tr><td>Approved(x)</td><td>instructor approved compensation</td><td><TF v={me.atoms.a} /></td></tr>
+              <tr><td>Approved(x)</td><td>teacher approved compensation</td><td><TF v={me.atoms.a} /></td></tr>
               <tr className="em"><td>Eligible(x)</td><td>GoodAttendance(x) ∨ (GoodMarks(x) ∧ AboveFloor(x) ∧ Approved(x))</td><td><TF v={!!me.eligible} /></td></tr>
               <tr><td>Short(x)</td><td>¬Eligible(x)</td><td><TF v={me.eligible === false} /></td></tr>
               <tr><td>Star(x)</td><td>att(x) ≥ {RULES.star}% ∧ no absence in last 5</td><td><TF v={me.star} /></td></tr>
@@ -102,7 +106,7 @@ export default function Concepts({ db, who }) {
             );
           })}
         </div>
-        <p className="note info">Negating a quantifier flips it: ¬∀s Eligible(s) ≡ ∃s ¬Eligible(s) ≡ ∃s Short(s). That is why answers 1 and 2 are always opposite. Rows 4 and 5 use the same words in a different order and can give different answers: the order of ∀ and ∃ matters.</p>
+        <p className="note info">Negating a quantifier flips it: ¬∀s Eligible(s) ≡ ∃s ¬Eligible(s) ≡ ∃s Short(s). That is why the first two answers are always opposite. The last two use the same words in a different order, and they can give different answers: the order of ∀ and ∃ matters.</p>
       </section>
 
       {/* 3. Relations */}
