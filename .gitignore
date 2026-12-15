@@ -41,3 +41,6 @@ pnpm-debug.log*
 
 # Vercel
 .vercel
+
+# Old versions kept locally, not pushed
+archive/
